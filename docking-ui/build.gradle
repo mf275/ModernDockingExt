@@ -17,6 +17,7 @@ sourceSets.main.resources.srcDirs = ['resources']
 base {
 	group = "io.github.andrewauclair"
 	archivesName = "modern-docking-ui"
+	version = "1.5.1"
 }
 
 dependencies {
