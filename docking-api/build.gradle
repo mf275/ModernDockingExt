@@ -25,6 +25,7 @@ java {
 base {
 	group = "io.github.andrewauclair"
 	archivesName = "modern-docking-api"
+	version = "1.4.1"
 }
 
 publishing {

@@ -90,6 +90,9 @@ public class RootDockingHandles {
      * @param dockable New floating dockable or null
      */
     public void setFloatingDockable(Dockable dockable) {
+        // the center handle is only visible when the root is empty
+        rootCenter.setVisible(rootPanel.isEmpty());
+
         if (dockable == null) {
             pinWest.setVisible(false);
             pinEast.setVisible(false);
@@ -97,7 +100,6 @@ public class RootDockingHandles {
             return;
         }
 
-        rootCenter.setVisible(rootPanel.isEmpty());
         RootDockingPanelAPI root = rootPanel.getRootPanel();
 
         if (dockable.isAutoHideAllowed()) {
@@ -148,7 +150,11 @@ public class RootDockingHandles {
     }
 
     private void setupHandle(JFrame frame, DockingHandle label) {
-        label.setVisible(true);
+        // the root edge handles are always visible during a drag. the center handle and the
+        // pin handles are configured by setFloatingDockable when the drag activates this frame
+        if (label.isRoot() && !label.isPin() && label.getRegion() != DockingRegion.CENTER) {
+            label.setVisible(true);
+        }
         frame.add(label);
     }
 

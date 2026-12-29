@@ -25,6 +25,7 @@ import io.github.andrewauclair.moderndocking.Dockable;
 import io.github.andrewauclair.moderndocking.api.DockingAPI;
 import io.github.andrewauclair.moderndocking.internal.DockingComponentUtils;
 import io.github.andrewauclair.moderndocking.internal.DockingInternal;
+import io.github.andrewauclair.moderndocking.internal.FloatingFrame;
 import java.awt.Window;
 import javax.swing.Icon;
 import javax.swing.JPopupMenu;
@@ -84,7 +85,7 @@ public class HeaderModel {
 	 * @return Is auto-hide enabled?
 	 */
 	public boolean isAutoHideEnabled() {
-		return docking.isHidden(dockable);
+		return docking.isAutoHidden(dockable) || docking.isAutoHidePending(dockable);
 	}
 
 	/**
@@ -130,6 +131,15 @@ public class HeaderModel {
 	 */
 	public boolean isFloatingAllowed() {
 		return dockable.isFloatingAllowed();
+	}
+
+	/**
+	 * Check if the dockable is detached into its own floating window
+	 *
+	 * @return Is the dockable in a floating window?
+	 */
+	public boolean isFloating() {
+		return DockingComponentUtils.findWindowForDockable(docking, dockable) instanceof FloatingFrame;
 	}
 
 	/**

@@ -200,7 +200,8 @@ public class DockedAutoHidePanel extends JPanel implements ComponentListener, Mo
 			setSize(size);
 		}
 		else {
-			int width = toolbarSize.width; // match width of toolbar
+			// the south slide-out spans the whole docking root (Forge IDE port), not only the south toolbar
+			int width = root.getWidth();
 			int height = (int) (root.getHeight() / 4.0); // default height, 1/4 of root height
 
 			// never reuse an empty size, fall back to the default instead
@@ -209,7 +210,9 @@ public class DockedAutoHidePanel extends JPanel implements ComponentListener, Mo
 				height = getHeight() + widthDifference;
 			}
 
-			Point location = new Point(toolbarLocation.x, toolbarLocation.y - height);
+			Point rootLocation = root.getLocation();
+			SwingUtilities.convertPointToScreen(rootLocation, root.getParent());
+			Point location = new Point(rootLocation.x, toolbarLocation.y - height);
 			Dimension size = new Dimension(width, height);
 
 			SwingUtilities.convertPointFromScreen(location, getParent());

@@ -22,11 +22,13 @@ SOFTWARE.
 package io.github.andrewauclair.moderndocking.internal;
 
 import io.github.andrewauclair.moderndocking.Dockable;
+import io.github.andrewauclair.moderndocking.DockableTabPreference;
 import io.github.andrewauclair.moderndocking.DockingRegion;
 import io.github.andrewauclair.moderndocking.api.DockingAPI;
 import io.github.andrewauclair.moderndocking.api.RootDockingPanelAPI;
 import io.github.andrewauclair.moderndocking.settings.Settings;
 import io.github.andrewauclair.moderndocking.ui.ToolbarLocation;
+import java.awt.Container;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Window;
@@ -183,7 +185,7 @@ public class InternalRootDockingPanel extends DockingPanel implements DockableTo
         if (panel != null) {
             panel.dock(dockable, region, dividerProportion);
         }
-        else if (Settings.alwaysDisplayTabsMode()) {
+        else if (Settings.defaultTabPreference() == DockableTabPreference.TOP_ALWAYS) {
             setPanel(new DockedTabbedPanel(docking, wrapper, ""));
             wrapper.setWindow(rootPanel.getWindow());
         }
@@ -231,9 +233,23 @@ public class InternalRootDockingPanel extends DockingPanel implements DockableTo
     }
 
     /**
-     * Remove a dockable from its toolbar and pin it back into the root
+     * Check if a dockable is pinned to one of the side bar toolbars
      *
-     * @param dockable Dockable to pin
+     * @param dockable Dockable to check
+     * @return True if the dockable is on a side bar toolbar
+     */
+    public boolean isDockableHidden(Dockable dockable) {
+        DockableWrapper wrapper = DockingInternal.get(docking).getWrapper(dockable);
+
+        return (westToolbar != null && westToolbar.hasDockable(wrapper))
+                || (eastToolbar != null && eastToolbar.hasDockable(wrapper))
+                || (southToolbar != null && southToolbar.hasDockable(wrapper));
+    }
+
+    /**
+     * Remove a dockable from its toolbar. The docking API puts it back in its old place after this.
+     *
+     * @param dockable Dockable to unpin
      */
     public void setDockableShown(Dockable dockable) {
         DockableWrapper wrapper = DockingInternal.get(docking).getWrapper(dockable);
@@ -241,18 +257,12 @@ public class InternalRootDockingPanel extends DockingPanel implements DockableTo
         // if the dockable is currently unpinned, remove it from the toolbar, then adjust the toolbars
         if (rootPanel.isLocationSupported(ToolbarLocation.WEST) && westToolbar.hasDockable(wrapper)) {
             westToolbar.removeDockable(wrapper);
-
-            dock(dockable, DockingRegion.WEST, 0.25f);
         }
         else if (rootPanel.isLocationSupported(ToolbarLocation.EAST) && eastToolbar.hasDockable(wrapper)) {
             eastToolbar.removeDockable(wrapper);
-
-            dock(dockable, DockingRegion.EAST, 0.25f);
         }
         else if (rootPanel.isLocationSupported(ToolbarLocation.SOUTH) && southToolbar.hasDockable(wrapper)) {
             southToolbar.removeDockable(wrapper);
-
-            dock(dockable, DockingRegion.SOUTH, 0.25f);
         }
 
         createContents();
@@ -291,19 +301,6 @@ public class InternalRootDockingPanel extends DockingPanel implements DockableTo
         }
 
         createContents();
-    }
-
-    /**
-     * Display the auto-hide panel of an auto-hidden dockable
-     *
-     * @param wrapper The auto-hidden dockable to display
-     */
-    public void showHiddenDockable(DockableWrapper wrapper) {
-        for (DockableToolbar toolbar : new DockableToolbar[] { southToolbar, westToolbar, eastToolbar }) {
-            if (toolbar != null && toolbar.showDockable(wrapper)) {
-                return;
-            }
-        }
     }
 
     /**
@@ -357,7 +354,9 @@ public class InternalRootDockingPanel extends DockingPanel implements DockableTo
         gbc.fill = GridBagConstraints.VERTICAL;
 
         if (rootPanel.isAutoHideSupported() && westToolbar.shouldDisplay()) {
+            gbc.weighty = 1.0;
             add(westToolbar, gbc);
+            gbc.weighty = 0.0;
             gbc.gridx++;
         }
 
@@ -378,7 +377,9 @@ public class InternalRootDockingPanel extends DockingPanel implements DockableTo
         gbc.fill = GridBagConstraints.VERTICAL;
 
         if (rootPanel.isAutoHideSupported() && eastToolbar.shouldDisplay()) {
+            gbc.weighty = 1.0;
             add(eastToolbar, gbc);
+            gbc.weighty = 0.0;
         }
 
         gbc.gridx = 0;
@@ -387,12 +388,74 @@ public class InternalRootDockingPanel extends DockingPanel implements DockableTo
         gbc.weightx = 1.0;
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        if (rootPanel.isAutoHideSupported() && southToolbar.shouldDisplay()) {
+        if (rootPanel.isAutoHideSupported() && southToolbar.shouldDisplay() && rootPanel.getSouthToolbarHost() == null) {
             add(southToolbar, gbc);
         }
 
+        syncSouthToolbarHost();
         revalidate();
         repaint();
+    }
+
+    private void syncSouthToolbarHost() {
+        Container host = rootPanel.getSouthToolbarHost();
+
+        if (host == null || southToolbar == null) {
+            return;
+        }
+
+        boolean show = rootPanel.isAutoHideSupported() && southToolbar.shouldDisplay();
+
+        if (show && southToolbar.getParent() != host) {
+            host.add(southToolbar, "Center");
+        }
+        else if (!show && southToolbar.getParent() == host) {
+            host.remove(southToolbar);
+        }
+
+        host.revalidate();
+        host.repaint();
+    }
+
+    public void hideDockablePanel(Dockable dockable) {
+        DockableWrapper wrapper = DockingInternal.get(docking).getWrapper(dockable);
+
+        if (southToolbar.hasDockable(wrapper)) {
+            southToolbar.hidePanel(wrapper);
+        }
+        else if (westToolbar.hasDockable(wrapper)) {
+            westToolbar.hidePanel(wrapper);
+        }
+        else {
+            eastToolbar.hidePanel(wrapper);
+        }
+    }
+
+    public void showDockablePanel(Dockable dockable) {
+        DockableWrapper wrapper = DockingInternal.get(docking).getWrapper(dockable);
+
+        if (southToolbar.hasDockable(wrapper)) {
+            southToolbar.showPanel(wrapper);
+        }
+        else if (westToolbar.hasDockable(wrapper)) {
+            westToolbar.showPanel(wrapper);
+        }
+        else {
+            eastToolbar.showPanel(wrapper);
+        }
+    }
+
+    public boolean isDockablePanelDisplayed(Dockable dockable) {
+        DockableWrapper wrapper = DockingInternal.get(docking).getWrapper(dockable);
+
+        if (southToolbar.hasDockable(wrapper)) {
+            return southToolbar.isPanelDisplayed(wrapper);
+        }
+        if (westToolbar.hasDockable(wrapper)) {
+            return westToolbar.isPanelDisplayed(wrapper);
+        }
+
+        return eastToolbar.isPanelDisplayed(wrapper);
     }
 
     /**

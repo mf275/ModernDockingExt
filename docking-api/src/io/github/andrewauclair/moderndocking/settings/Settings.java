@@ -37,6 +37,12 @@ public class Settings {
     private static int dragThreshold = 20;
     private static boolean useExistingDragThreshold = false;
 
+    private static boolean doubleClickMaximizes = true;
+
+    private static boolean middleClickClosesTab = true;
+
+    private static boolean updateFloatingWindowTitles = true;
+
     /**
      * Unused. All methods are static
      */
@@ -107,6 +113,63 @@ public class Settings {
      */
     public static void setActiveHighlighterEnabled(boolean enabled) {
         enableActiveHighlighter = enabled;
+    }
+
+    /**
+     * Check if double-clicking a dockable header toggles the maximize state
+     *
+     * @return Is double-click to maximize enabled?
+     */
+    public static boolean doubleClickMaximizes() {
+        return doubleClickMaximizes;
+    }
+
+    /**
+     * Enable or disable double-click on a dockable header to toggle the maximize state.
+     * The dockable must also allow min/max with Dockable.isMinMaxAllowed()
+     *
+     * @param enabled New flag state
+     */
+    public static void setDoubleClickMaximizes(boolean enabled) {
+        doubleClickMaximizes = enabled;
+    }
+
+    /**
+     * Check if middle-clicking a tab closes it
+     *
+     * @return Is middle-click to close tab enabled?
+     */
+    public static boolean middleClickClosesTab() {
+        return middleClickClosesTab;
+    }
+
+    /**
+     * Enable or disable middle-click on a tab to close it. The dockable must also be closable
+     * and accept the close via Dockable.requestClose()
+     *
+     * @param enabled New flag state
+     */
+    public static void setMiddleClickClosesTab(boolean enabled) {
+        middleClickClosesTab = enabled;
+    }
+
+    /**
+     * Check if floating windows update their title to the title of the displayed dockable
+     *
+     * @return Are floating window titles updated automatically?
+     */
+    public static boolean updateFloatingWindowTitles() {
+        return updateFloatingWindowTitles;
+    }
+
+    /**
+     * Enable or disable updating the title of floating windows to match the title text of the
+     * dockable that is currently displayed in them
+     *
+     * @param enabled New flag state
+     */
+    public static void setUpdateFloatingWindowTitles(boolean enabled) {
+        updateFloatingWindowTitles = enabled;
     }
 
     /**

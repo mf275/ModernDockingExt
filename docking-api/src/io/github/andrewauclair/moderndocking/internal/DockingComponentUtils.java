@@ -297,7 +297,7 @@ public class DockingComponentUtils {
 
 		if (docking.canDisposeWindow(window) && root != null) {
 			if (shouldUndock(root)) {
-				undockIllegalFloats(docking, root);
+				undockIllegalFloats(root);
 			}
 		}
 
@@ -323,7 +323,7 @@ public class DockingComponentUtils {
 		return true;
 	}
 
-	private static void undockIllegalFloats(DockingAPI docking, Container container) {
+	private static void undockIllegalFloats(Container container) {
 		for (Component component : container.getComponents()) {
 			if (component instanceof DisplayPanel) {
 				DisplayPanel panel = (DisplayPanel) component;
@@ -332,10 +332,10 @@ public class DockingComponentUtils {
 				Dockable dockable = wrapper.getDockable();
 				wrapper.getParent().undock(dockable);
 
-				DockingInternal.listeners(docking).fireUndockedEvent(dockable, false);
+				DockingListeners.fireUndockedEvent(dockable, false);
 			}
 			else if (component instanceof Container) {
-				undockIllegalFloats(docking, (Container) component);
+				undockIllegalFloats((Container) component);
 			}
 		}
 	}

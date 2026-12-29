@@ -26,7 +26,15 @@ import io.github.andrewauclair.moderndocking.api.DockingAPI;
 import io.github.andrewauclair.moderndocking.event.DockingEvent;
 import io.github.andrewauclair.moderndocking.event.DockingListener;
 import io.github.andrewauclair.moderndocking.event.MaximizeListener;
-import io.github.andrewauclair.moderndocking.internal.DockingInternal;
+import io.github.andrewauclair.moderndocking.internal.DockingListeners;
+import io.github.andrewauclair.moderndocking.settings.Settings;
+
+import java.awt.Component;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 
 /**
  * Controller for the header of dockables. Responsible for controlling the state of all buttons on the header.
@@ -51,6 +59,16 @@ public class HeaderController implements MaximizeListener, DockingListener {
 	 */
 	private DockingHeaderUI ui;
 
+	// double-click on the header toggles the maximize state of the dockable
+	private final MouseAdapter doubleClickListener = new MouseAdapter() {
+		@Override
+		public void mouseClicked(MouseEvent e) {
+			if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e) && Settings.doubleClickMaximizes() && model.isMaximizeAllowed()) {
+				toggleMaximize();
+			}
+		}
+	};
+
 	/**
 	 * Create a new header controller for a dockable
 	 *
@@ -63,8 +81,8 @@ public class HeaderController implements MaximizeListener, DockingListener {
 		this.docking = docking;
 		this.model = model;
 
-		DockingInternal.listeners(docking).addMaximizeListener(this);
-		DockingInternal.listeners(docking).addDockingListener(this);
+		DockingListeners.addMaximizeListener(this);
+		DockingListeners.addDockingListener(this);
 	}
 
 	/**
@@ -74,26 +92,51 @@ public class HeaderController implements MaximizeListener, DockingListener {
 	 */
 	public void setUI(DockingHeaderUI ui) {
 		this.ui = ui;
+
+		if (ui instanceof JComponent) {
+			attachDoubleClick((JComponent) ui);
+		}
+	}
+
+	// attach the double-click listener to the header and all of its non-button children.
+	// mouse events go to the deepest component, so the listener is needed on each level
+	private void attachDoubleClick(JComponent component) {
+		component.addMouseListener(doubleClickListener);
+
+		for (Component child : component.getComponents()) {
+			if (child instanceof JComponent && !(child instanceof JButton)) {
+				attachDoubleClick((JComponent) child);
+			}
+		}
+	}
+
+	private void detachDoubleClick(JComponent component) {
+		component.removeMouseListener(doubleClickListener);
+
+		for (Component child : component.getComponents()) {
+			if (child instanceof JComponent && !(child instanceof JButton)) {
+				detachDoubleClick((JComponent) child);
+			}
+		}
 	}
 
 	/**
 	 * Remove the docking listeners that we've added
 	 */
 	public void removeListeners() {
-		DockingInternal.listeners(docking).removeMaximizeListener(this);
-		DockingInternal.listeners(docking).removeDockingListener(this);
+		DockingListeners.removeMaximizeListener(this);
+		DockingListeners.removeDockingListener(this);
+
+		if (ui instanceof JComponent) {
+			detachDoubleClick((JComponent) ui);
+		}
 	}
 
 	/**
 	 * Flip the auto-hide flag
 	 */
 	public void toggleAutoHide() {
-		if (model.isAutoHideEnabled()) {
-			docking.autoShowDockable(dockable);
-		}
-		else {
-			docking.autoHideDockable(dockable);
-		}
+		docking.toggleAutoHide(dockable);
 	}
 
 	/**
@@ -101,6 +144,25 @@ public class HeaderController implements MaximizeListener, DockingListener {
 	 */
 	public void newWindow() {
 		docking.newWindow(dockable);
+	}
+
+	/**
+	 * Detach the dockable into a new window, or attach it back to its old place when it is already detached
+	 */
+	public void toggleWindow() {
+		if (model.isFloating()) {
+			docking.attachDockable(dockable);
+		}
+		else {
+			docking.newWindow(dockable);
+		}
+	}
+
+	/**
+	 * Maximize the dockable, or restore it if it is already maximized
+	 */
+	public void toggleMaximize() {
+		docking.toggleMaximize(dockable);
 	}
 
 	/**
@@ -122,7 +184,7 @@ public class HeaderController implements MaximizeListener, DockingListener {
 	 */
 	public void close() {
 		if (dockable.requestClose()) {
-			docking.undock(dockable);
+			docking.closeDockable(dockable);
 		}
 	}
 

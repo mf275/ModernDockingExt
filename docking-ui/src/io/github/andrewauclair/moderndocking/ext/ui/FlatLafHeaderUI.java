@@ -22,21 +22,43 @@ SOFTWARE.
 package io.github.andrewauclair.moderndocking.ext.ui;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
+import io.github.andrewauclair.moderndocking.internal.util.RotatedIcon;
 import io.github.andrewauclair.moderndocking.ui.DefaultHeaderUI;
 import io.github.andrewauclair.moderndocking.ui.DockingHeaderUI;
 import io.github.andrewauclair.moderndocking.ui.DockingSettings;
 import io.github.andrewauclair.moderndocking.ui.HeaderController;
 import io.github.andrewauclair.moderndocking.ui.HeaderModel;
 import java.awt.Color;
+import javax.swing.Icon;
 
 /**
- * Custom DefaultHeaderUI that uses SVG Icons for settings and close when using FlatLaf
+ * Custom DefaultHeaderUI that uses SVG Icons for the title bar buttons when using FlatLaf
  */
 public class FlatLafHeaderUI extends DefaultHeaderUI implements DockingHeaderUI {
 	/**
-	 * Settings icon for the header. Uses an SVG icon for sharper icons
+	 * Tabs menu (dropdown) icon for the header. Uses an SVG icon for sharper icons
 	 */
-	private final FlatSVGIcon settingsIcon = new FlatSVGIcon(FlatLafHeaderUI.class.getResource("/ui_ext_icons/settings.svg"));
+	private final FlatSVGIcon settingsIcon = new FlatSVGIcon(FlatLafHeaderUI.class.getResource("/ui_ext_icons/tabs-menu.svg"));
+
+	/**
+	 * Window (detach) icon for the header. Uses an SVG icon for sharper icons
+	 */
+	private final FlatSVGIcon windowIcon = new FlatSVGIcon(FlatLafHeaderUI.class.getResource("/ui_ext_icons/detach.svg"));
+
+	/**
+	 * Attach icon, shown on the window button when the dockable is in its own window
+	 */
+	private final FlatSVGIcon attachIcon = new FlatSVGIcon(FlatLafHeaderUI.class.getResource("/ui_ext_icons/attach.svg"));
+
+	/**
+	 * Pin (auto hide) icon for the header. Uses an SVG icon for sharper icons
+	 */
+	private final FlatSVGIcon pinIcon = new FlatSVGIcon(FlatLafHeaderUI.class.getResource("/ui_ext_icons/pin.svg"));
+
+	/**
+	 * Horizontal pin icon, shown when auto hide (pin) is active
+	 */
+	private final Icon pinHorizontalIcon = new RotatedIcon(pinIcon, RotatedIcon.Rotate.DOWN);
 
 	/**
 	 * Close icon for the header. Uses an SVG icon for sharper icons
@@ -53,7 +75,19 @@ public class FlatLafHeaderUI extends DefaultHeaderUI implements DockingHeaderUI 
 		super(headerController, headerModel);
 
 		if (!settingsIcon.hasFound()) {
-			throw new RuntimeException("settings.svg icon not found");
+			throw new RuntimeException("tabs-menu.svg icon not found");
+		}
+
+		if (!windowIcon.hasFound()) {
+			throw new RuntimeException("detach.svg icon not found");
+		}
+
+		if (!attachIcon.hasFound()) {
+			throw new RuntimeException("attach.svg icon not found");
+		}
+
+		if (!pinIcon.hasFound()) {
+			throw new RuntimeException("pin.svg icon not found");
 		}
 
 		if (!closeIcon.hasFound()) {
@@ -63,27 +97,60 @@ public class FlatLafHeaderUI extends DefaultHeaderUI implements DockingHeaderUI 
 		setBackground(DockingSettings.getHeaderBackground());
 		Color foreground = DockingSettings.getHeaderForeground();
 
-		settingsIcon.setColorFilter(new FlatSVGIcon.ColorFilter(color -> foreground));
-		closeIcon.setColorFilter(new FlatSVGIcon.ColorFilter(color -> foreground));
+		setIconColor(foreground);
+	}
+
+	private void setIconColor(Color color) {
+		// the Swing UI can call setForeground before the subclass fields are created
+		if (settingsIcon != null) {
+			settingsIcon.setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> color));
+		}
+		if (windowIcon != null) {
+			windowIcon.setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> color));
+		}
+		if (attachIcon != null) {
+			attachIcon.setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> color));
+		}
+		if (pinIcon != null) {
+			pinIcon.setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> color));
+		}
+		if (closeIcon != null) {
+			closeIcon.setColorFilter(new FlatSVGIcon.ColorFilter(ignored -> color));
+		}
 	}
 
 	@Override
 	protected void init() {
 		super.init();
 
+		// the same four icons as the Qt (ADS) title bar: dropdown, window, pin, close
 		settings.setIcon(settingsIcon);
 		close.setIcon(closeIcon);
+		updatePinButton();
+		updateWindowButton();
+	}
+
+	@Override
+	protected Icon pinIcon(boolean active) {
+		return active ? pinHorizontalIcon : pinIcon;
+	}
+
+	@Override
+	protected Icon detachIcon() {
+		return windowIcon;
+	}
+
+	@Override
+	protected Icon attachIcon() {
+		return attachIcon;
 	}
 
 	@Override
 	public void setForeground(Color fg) {
 		super.setForeground(fg);
 
-		if (settingsIcon != null) {
-			settingsIcon.setColorFilter(new FlatSVGIcon.ColorFilter(color -> fg));
-		}
-		if (closeIcon != null) {
-			closeIcon.setColorFilter(new FlatSVGIcon.ColorFilter(color -> fg));
+		if (fg != null) {
+			setIconColor(fg);
 		}
 	}
 }

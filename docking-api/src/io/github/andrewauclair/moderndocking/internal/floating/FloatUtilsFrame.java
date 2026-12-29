@@ -186,10 +186,9 @@ public class FloatUtilsFrame extends JFrame implements DragSourceMotionListener,
 
         mouseMoved(mousePosOnScreen);
 
-        if (floatListener instanceof DisplayPanelFloatListener) {
-            Dockable floatingDockable = ((DisplayPanelFloatListener) floatListener).getDockable();
-            rootHandles.setFloatingDockable(floatingDockable);
-        }
+        // configure the root handles (center handle and pin handles) based on the dockable
+        // that is being floated. applies to single panels and tab groups alike
+        rootHandles.setFloatingDockable(floatListener.getFloatingDockable());
 
         setVisible(true);
 

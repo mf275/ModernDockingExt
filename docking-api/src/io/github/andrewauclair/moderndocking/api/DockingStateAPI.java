@@ -171,7 +171,7 @@ public class DockingStateAPI {
             restoreWindowLayout(frame, frameLayout);
 
             SwingUtilities.invokeLater(() -> {
-                DockingInternal.listeners(docking).fireNewFloatingFrameEvent(frame, frame.getRoot());
+                io.github.andrewauclair.moderndocking.internal.DockingListeners.fireNewFloatingFrameEvent(frame, frame.getRoot());
             });
         }
 

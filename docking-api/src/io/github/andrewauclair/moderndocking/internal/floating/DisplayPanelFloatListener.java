@@ -30,6 +30,8 @@ import io.github.andrewauclair.moderndocking.internal.DockableWrapper;
 import io.github.andrewauclair.moderndocking.internal.DockedTabbedPanel;
 import io.github.andrewauclair.moderndocking.internal.DockingComponentUtils;
 import io.github.andrewauclair.moderndocking.internal.DockingInternal;
+import io.github.andrewauclair.moderndocking.internal.DockingListeners;
+import io.github.andrewauclair.moderndocking.internal.DockingPanel;
 import io.github.andrewauclair.moderndocking.internal.FloatingFrame;
 import io.github.andrewauclair.moderndocking.internal.InternalRootDockingPanel;
 import io.github.andrewauclair.moderndocking.settings.Settings;
@@ -93,6 +95,11 @@ public class DisplayPanelFloatListener extends FloatListener {
     }
 
     @Override
+    protected Dockable getFloatingDockable() {
+        return panel.getWrapper().getDockable();
+    }
+
+    @Override
     protected void undock() {
         DockingInternal.get(docking).undock(panel.getWrapper().getDockable(), true);
     }
@@ -123,7 +130,7 @@ public class DisplayPanelFloatListener extends FloatListener {
             if (utilsFrame.isOverRootHandle()) {
                 docking.dock(floatingDockable.getDockable(), targetWindow, utilsFrame.rootHandleRegion());
             }
-            else if (utilsFrame.isOverDockableHandle() && dockableAtPos != null) {
+            else if (utilsFrame.isOverDockableHandle()) {
                 docking.dock(floatingDockable.getDockable(), dockableAtPos, utilsFrame.dockableHandle());
             }
             else if (utilsFrame.isOverPinHandle()) {
@@ -132,9 +139,11 @@ public class DisplayPanelFloatListener extends FloatListener {
             else if (utilsFrame.isOverTab()) {
                 CustomTabbedPane tabbedPane = DockingComponentUtils.findTabbedPaneAtPos(mousePosOnScreen, targetWindow);
 
-                DockedTabbedPanel dockingTabPanel = (DockedTabbedPanel) DockingComponentUtils.findDockingPanelAtScreenPos(mousePosOnScreen, targetWindow);
+                DockingPanel panelAtPos = DockingComponentUtils.findDockingPanelAtScreenPos(mousePosOnScreen, targetWindow);
 
-                if (tabbedPane != null && dockingTabPanel != null) {
+                if (tabbedPane != null && panelAtPos instanceof DockedTabbedPanel) {
+                    DockedTabbedPanel dockingTabPanel = (DockedTabbedPanel) panelAtPos;
+
                     int tabIndex = tabbedPane.getTargetTabIndex(mousePosOnScreen, true);
 
                     if (tabIndex == -1) {
@@ -156,14 +165,14 @@ public class DisplayPanelFloatListener extends FloatListener {
                 docking.dock(floatingDockable.getDockable(), dockableAtPos, region);
             }
             else if (floatingDockable.getDockable().isFloatingAllowed()) {
-                // floating
-                FloatingFrame newFloatingFrame = new FloatingFrame(docking, floatingDockable.getDockable(), mousePosOnScreen, floatingDockable.getDisplayPanel().getSize(), 0);
+                // floating. use the drag frame position and size so the panel stays where it was dropped
+                FloatingFrame newFloatingFrame = createFloatingFrame(floatingFrame, floatingDockable.getDockable(), mousePosOnScreen);
                 docking.dock(floatingDockable.getDockable(), newFloatingFrame);
 
                 SwingUtilities.invokeLater(() -> {
                     docking.bringToFront(floatingDockable.getDockable());
 
-                    DockingInternal.listeners(docking).fireNewFloatingFrameEvent(newFloatingFrame, newFloatingFrame.getRoot(), floatingDockable.getDockable());
+                    DockingListeners.fireNewFloatingFrameEvent(newFloatingFrame, newFloatingFrame.getRoot(), floatingDockable.getDockable());
                 });
             }
             else {
@@ -172,14 +181,14 @@ public class DisplayPanelFloatListener extends FloatListener {
             }
         }
         else if (floatingDockable.getDockable().isFloatingAllowed()) {
-            // floating
-            FloatingFrame newFloatingFrame = new FloatingFrame(docking, floatingDockable.getDockable(), mousePosOnScreen, floatingDockable.getDisplayPanel().getSize(), 0);
+            // floating. use the drag frame position and size so the panel stays where it was dropped
+            FloatingFrame newFloatingFrame = createFloatingFrame(floatingFrame, floatingDockable.getDockable(), mousePosOnScreen);
             docking.dock(floatingDockable.getDockable(), newFloatingFrame);
 
             SwingUtilities.invokeLater(() -> {
                 docking.bringToFront(floatingDockable.getDockable());
 
-                DockingInternal.listeners(docking).fireNewFloatingFrameEvent(newFloatingFrame, newFloatingFrame.getRoot(), floatingDockable.getDockable());
+                DockingListeners.fireNewFloatingFrameEvent(newFloatingFrame, newFloatingFrame.getRoot(), floatingDockable.getDockable());
             });
         }
         else {
@@ -187,5 +196,13 @@ public class DisplayPanelFloatListener extends FloatListener {
             return false;
         }
         return true;
+    }
+
+    private FloatingFrame createFloatingFrame(JFrame dragFrame, Dockable dockable, Point mousePosOnScreen) {
+        if (dragFrame instanceof TempFloatingFrame) {
+            return new FloatingFrame(docking, dockable, (TempFloatingFrame) dragFrame);
+        }
+
+        return new FloatingFrame(docking, dockable, mousePosOnScreen, panel.getSize(), 0);
     }
 }

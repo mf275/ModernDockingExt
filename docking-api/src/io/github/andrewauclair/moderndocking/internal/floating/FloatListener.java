@@ -21,6 +21,7 @@ SOFTWARE.
  */
 package io.github.andrewauclair.moderndocking.internal.floating;
 
+import io.github.andrewauclair.moderndocking.Dockable;
 import io.github.andrewauclair.moderndocking.api.DockingAPI;
 import io.github.andrewauclair.moderndocking.internal.DisplayPanel;
 import io.github.andrewauclair.moderndocking.internal.DockedTabbedPanel;
@@ -223,6 +224,11 @@ public abstract class FloatListener extends DragSourceAdapter implements DragSou
 	}
 
 	private void updateFramePosition(Point mousePosOnScreen) {
+		if (floatingFrame == null) {
+			// the drag has already ended, ignore late move events
+			return;
+		}
+
 		// update the frames position to our mouse position
 		Point framePos = new Point(mousePosOnScreen.x - dragComponentDragOffset.x, mousePosOnScreen.y - dragComponentDragOffset.y);
 		floatingFrame.setLocation(framePos);
@@ -259,15 +265,14 @@ public abstract class FloatListener extends DragSourceAdapter implements DragSou
 		if (!Floating.isFloating()) {
 			return;
 		}
-		dropFloatingPanel(event.getLocation());
-
-		InternalRootDockingPanel currentRoot = DockingComponentUtils.rootForWindow(docking, originalWindow);
-
-		if (currentRoot.isEmpty() && docking.canDisposeWindow(originalWindow)) {
-			SwingUtilities.invokeLater(() -> originalWindow.dispose());
+		try {
+			dropFloatingPanel(event.getLocation());
 		}
-
-		Floating.setFloating(false);
+		finally {
+			// make sure the floating state is always cleared, even if the drop failed with an
+			// exception. a stuck floating flag would block every future drag
+			endFloat();
+		}
 	}
 
 	private void dropFloatingPanel(Point mousePosOnScreen) {
@@ -275,20 +280,45 @@ public abstract class FloatListener extends DragSourceAdapter implements DragSou
 			return;
 		}
 
-		boolean docked = dropPanel(currentUtilFrame, floatingFrame, mousePosOnScreen);
+		boolean docked = false;
 
-		if (currentUtilFrame != null) {
-			currentUtilFrame.deactivate();
+		try {
+			docked = dropPanel(currentUtilFrame, floatingFrame, mousePosOnScreen);
+		}
+		finally {
+			if (currentUtilFrame != null) {
+				currentUtilFrame.deactivate();
+				currentUtilFrame = null;
+			}
+			currentUtilWindow = null;
 		}
 
 		if (!docked) {
 			docking.getDockingState().restoreWindowLayout(originalWindow, originalWindowLayout);
 		}
 
-		SwingUtilities.invokeLater(() -> {
-            floatingFrame.dispose();
+		if (floatingFrame != null) {
+			JFrame frame = floatingFrame;
 			floatingFrame = null;
-        });
+			SwingUtilities.invokeLater(frame::dispose);
+		}
+	}
+
+	private void endFloat() {
+		try {
+			InternalRootDockingPanel currentRoot = DockingComponentUtils.rootForWindow(docking, originalWindow);
+
+			if (currentRoot.isEmpty() && docking.canDisposeWindow(originalWindow)) {
+				SwingUtilities.invokeLater(() -> originalWindow.dispose());
+			}
+		}
+		catch (RuntimeException ignored) {
+			// the original window may already be gone, nothing to dispose
+		}
+		finally {
+			Floating.setFloating(false);
+			Floating.setFloatingTabbedPane(false);
+		}
 	}
 
 	/**
@@ -297,6 +327,16 @@ public abstract class FloatListener extends DragSourceAdapter implements DragSou
 	 * @return The original window of the dockable
 	 */
 	protected abstract Window getOriginalWindow();
+
+	/**
+	 * Get the dockable that is being floated. For tab groups this is the currently selected dockable
+	 * of the group. Used to configure the root docking handles for the active drag
+	 *
+	 * @return The floating dockable, or null if there is none
+	 */
+	protected Dockable getFloatingDockable() {
+		return null;
+	}
 
 	/**
 	 * Undock the dockable now that a drag has started

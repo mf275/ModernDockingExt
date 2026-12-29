@@ -23,12 +23,14 @@ package io.github.andrewauclair.moderndocking.app;
 
 import io.github.andrewauclair.moderndocking.Dockable;
 import io.github.andrewauclair.moderndocking.DockingRegion;
+import io.github.andrewauclair.moderndocking.api.CloseAction;
 import io.github.andrewauclair.moderndocking.api.DockingAPI;
 import io.github.andrewauclair.moderndocking.api.RootDockingPanelAPI;
 import io.github.andrewauclair.moderndocking.event.DockingListener;
 import io.github.andrewauclair.moderndocking.event.MaximizeListener;
 import io.github.andrewauclair.moderndocking.event.NewFloatingFrameListener;
 import io.github.andrewauclair.moderndocking.internal.DockingInternal;
+import io.github.andrewauclair.moderndocking.internal.DockingListeners;
 import io.github.andrewauclair.moderndocking.layouts.DynamicDockableCreationListener;
 import io.github.andrewauclair.moderndocking.ui.ToolbarLocation;
 import java.awt.Dimension;
@@ -391,13 +393,24 @@ public class Docking {
     }
 
     /**
-     * bring the specified dockable to the front. Selects its tab if it is in a tabbed panel and shows it if it is
-     * auto-hidden.
+     * bring the specified dockable to the front if it is in a tabbed panel
      *
      * @param dockable Dockable to bring to the front
      */
     public static void bringToFront(Dockable dockable) {
         instance.bringToFront(dockable);
+    }
+
+    /**
+     * Forge v141: is the dockable the front (selected) tab of its panel?
+     * Static forward of DockingAPI.isSelectedDockable - the app side rail
+     * buttons decide "switch to the tab" vs "hide the panel" with it.
+     *
+     * @param dockable Dockable to check
+     * @return true when the dockable is selected / alone in its panel
+     */
+    public static boolean isSelectedDockable(Dockable dockable) {
+        return instance.isSelectedDockable(dockable);
     }
 
     /**
@@ -496,6 +509,208 @@ public class Docking {
         instance.minimize(dockable);
     }
 
+    /**
+     * maximize the dockable if it is not currently maximized, otherwise restore (minimize) it
+     *
+     * @param persistentID The persistentID of the dockable to toggle
+     */
+    public static void toggleMaximize(String persistentID) {
+        instance.toggleMaximize(persistentID);
+    }
+
+    /**
+     * maximize the dockable if it is not currently maximized, otherwise restore (minimize) it
+     *
+     * @param dockable Dockable to toggle the maximize state of
+     */
+    public static void toggleMaximize(Dockable dockable) {
+        instance.toggleMaximize(dockable);
+    }
+
+    /**
+     * check if a dockable is pinned to a side bar
+     *
+     * @param dockable The dockable to check
+     * @return Whether the dockable is on a side bar
+     */
+    public static boolean isAutoHidden(Dockable dockable) {
+        return instance.isAutoHidden(dockable);
+    }
+
+    /**
+     * check if a dockable is pinned to a side bar
+     *
+     * @param persistentID The persistentID of the dockable to check
+     * @return Whether the dockable is on a side bar
+     */
+    public static boolean isAutoHidden(String persistentID) {
+        return instance.isAutoHidden(persistentID);
+    }
+
+    /**
+     * check if a dockable is shown in its own floating window
+     *
+     * @param dockable The dockable to check
+     * @return Whether the dockable is in a floating window
+     */
+    public static boolean isFloating(Dockable dockable) {
+        return instance.isFloating(dockable);
+    }
+
+    /**
+     * check if a dockable is shown in its own floating window
+     *
+     * @param persistentID The persistentID of the dockable to check
+     * @return Whether the dockable is in a floating window
+     */
+    public static boolean isFloating(String persistentID) {
+        return instance.isFloating(persistentID);
+    }
+
+    /**
+     * put a detached dockable back at the place it had before it was detached
+     *
+     * @param dockable The dockable to attach
+     */
+    public static void attachDockable(Dockable dockable) {
+        instance.attachDockable(dockable);
+    }
+
+    /**
+     * put a detached dockable back at the place it had before it was detached
+     *
+     * @param persistentID The persistentID of the dockable to attach
+     */
+    public static void attachDockable(String persistentID) {
+        instance.attachDockable(persistentID);
+    }
+
+    /**
+     * close a dockable with the close button: close it or hide it, depending on the close action
+     *
+     * @param dockable The dockable to close
+     */
+    public static void closeDockable(Dockable dockable) {
+        instance.closeDockable(dockable);
+    }
+
+    /**
+     * close a dockable with the close button: close it or hide it, depending on the close action
+     *
+     * @param persistentID The persistentID of the dockable to close
+     */
+    public static void closeDockable(String persistentID) {
+        instance.closeDockable(persistentID);
+    }
+
+    /**
+     * set what the close button does: close the dockable, or hide it and show a button to bring it back
+     *
+     * @param closeAction Close action to use
+     */
+    public static void setCloseAction(CloseAction closeAction) {
+        instance.setCloseAction(closeAction);
+    }
+
+    /**
+     * get what the close button does
+     *
+     * @return Close action
+     */
+    public static CloseAction getCloseAction() {
+        return instance.getCloseAction();
+    }
+
+    /**
+     * set what the close button does for one dockable. This overrides the global close action.
+     *
+     * @param dockable The dockable to set the close action for
+     * @param closeAction Close action to use, or null to use the global close action
+     */
+    public static void setCloseAction(Dockable dockable, CloseAction closeAction) {
+        instance.setCloseAction(dockable, closeAction);
+    }
+
+    /**
+     * get the close button action for one dockable
+     *
+     * @param dockable The dockable to check
+     * @return Close action that the close button uses for this dockable
+     */
+    public static CloseAction getCloseAction(Dockable dockable) {
+        return instance.getCloseAction(dockable);
+    }
+
+    /**
+     * check if a dockable was closed with the close button (close action CLOSE)
+     *
+     * @param dockable The dockable to check
+     * @return Whether the dockable is closed and waits to be shown again
+     */
+    public static boolean isClosedByUser(Dockable dockable) {
+        return instance.isClosedByUser(dockable);
+    }
+
+    /**
+     * check if a dockable was hidden with the close button (close action HIDE)
+     *
+     * @param dockable The dockable to check
+     * @return Whether the dockable is hidden and waits for a button to bring it back
+     */
+    public static boolean isHiddenByClose(Dockable dockable) {
+        return instance.isHiddenByClose(dockable);
+    }
+
+    /**
+     * check if a dockable was hidden with the close button (close action HIDE)
+     *
+     * @param persistentID The persistentID of the dockable to check
+     * @return Whether the dockable is hidden and waits for a button to bring it back
+     */
+    public static boolean isHiddenByClose(String persistentID) {
+        return instance.isHiddenByClose(persistentID);
+    }
+
+    /**
+     * enable or disable auto hide for a dockable. When auto hide is enabled, the dockable stays in its place
+     * until the user selects another panel (for example the editor to type). Then it moves to the side bar.
+     *
+     * @param dockable The dockable to pin or unpin
+     */
+    public static void toggleAutoHide(Dockable dockable) {
+        instance.toggleAutoHide(dockable);
+    }
+
+    /**
+     * enable or disable auto hide for a dockable. When auto hide is enabled, the dockable stays in its place
+     * until the user selects another panel (for example the editor to type). Then it moves to the side bar.
+     *
+     * @param persistentID The persistentID of the dockable to pin or unpin
+     */
+    public static void toggleAutoHide(String persistentID) {
+        instance.toggleAutoHide(persistentID);
+    }
+
+    /**
+     * enable auto hide for a dockable. The dockable stays in its place and moves to the side bar
+     * when the user selects another panel (for example the editor to type).
+     *
+     * @param dockable The dockable to auto hide
+     */
+    public static void requestAutoHide(Dockable dockable) {
+        instance.requestAutoHide(dockable);
+    }
+
+    /**
+     * check if auto hide is enabled for a dockable but it is still waiting for the user to select another panel
+     *
+     * @param dockable The dockable to check
+     * @return Whether the dockable waits to be hidden
+     */
+    public static boolean isAutoHidePending(Dockable dockable) {
+        return instance.isAutoHidePending(dockable);
+    }
+
     public static void autoShowDockable(Dockable dockable) {
         instance.autoShowDockable(dockable);
     }
@@ -526,6 +741,22 @@ public class Docking {
 
     public static void autoHideDockable(String persistentID, ToolbarLocation location, Window window) {
         instance.autoHideDockable(persistentID, location, window);
+    }
+
+    public static void hideAllAutoHidePanels() {
+        instance.hideAllAutoHidePanels();
+    }
+
+    public static void hideAutoHidePanel(Dockable dockable) {
+        instance.hideAutoHidePanel(dockable);
+    }
+
+    public static void showAutoHidePanel(Dockable dockable) {
+        instance.showAutoHidePanel(dockable);
+    }
+
+    public static boolean isAutoHidePanelDisplayed(Dockable dockable) {
+        return instance.isAutoHidePanelDisplayed(dockable);
     }
 
     /**
@@ -609,7 +840,7 @@ public class Docking {
      * @param listener Listener to add
      */
     public static void addNewFloatingFrameListener(NewFloatingFrameListener listener) {
-        instance.addNewFloatingFrameListener(listener);
+        DockingListeners.addNewFloatingFrameListener(listener);
     }
 
     /**
@@ -618,7 +849,7 @@ public class Docking {
      * @param listener Listener to remove
      */
     public static void removeNewFloatingFrameListener(NewFloatingFrameListener listener) {
-        instance.removeNewFloatingFrameListener(listener);
+        DockingListeners.removeNewFloatingFrameListener(listener);
     }
 
     public static void setUserDynamicDockableCreationListener(DynamicDockableCreationListener listener) {

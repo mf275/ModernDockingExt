@@ -64,10 +64,6 @@ public class DockingInternal {
 
 	private final AppStatePersister appStatePersister;
 
-	private final DockingListeners listeners = new DockingListeners();
-
-	private static final DockingListeners NO_LISTENERS = new DockingListeners();
-
 	private boolean deregistering = false;
 
 	/**
@@ -89,27 +85,6 @@ public class DockingInternal {
 	 */
 	public static DockingInternal get(DockingAPI docking) {
 		return internals.get(docking);
-	}
-
-	/**
-	 * Get the listener manager for this docking instance
-	 *
-	 * @return The listener manager for this instance
-	 */
-	public DockingListeners getListeners() {
-		return listeners;
-	}
-
-	/**
-	 * Get the listener manager for a docking instance. Safe to call after the instance has been
-	 * uninitialized, in which case events go nowhere.
-	 *
-	 * @param docking The docking instance
-	 * @return The listener manager for the instance
-	 */
-	public static DockingListeners listeners(DockingAPI docking) {
-		DockingInternal internal = internals.get(docking);
-		return internal != null ? internal.listeners : NO_LISTENERS;
 	}
 
 	/**
@@ -346,16 +321,24 @@ public class DockingInternal {
 
 		Window window = DockingComponentUtils.findWindowForDockable(docking, dockable);
 
-		// TODO something about DockingStateAPI.restoreAnchor is causing a null here
-		Objects.requireNonNull(window);
+		DockableWrapper wrapper = getWrapper(dockable);
 
-		InternalRootDockingPanel root = DockingComponentUtils.rootForWindow(docking, window);
+		// the window may already be closed and deregistered, for example while shutting down. just clear the state then
+		if (window == null || !getRootPanels().containsKey(window)) {
+			wrapper.setParent(null);
+			wrapper.setWindow(null);
+			wrapper.setHidden(false);
+			return;
+		}
+
+		InternalRootDockingPanel root = getRootPanels().get(window);
 
 		Objects.requireNonNull(root);
 
-		DockableWrapper wrapper = getWrapper(dockable);
-
 		wrapper.setRoot(root);
+
+		// remember the place this dockable had in the window, so that a detached panel can go back to it
+		docking.captureDetachedState(dockable, window);
 
 		boolean inTabbedPane = wrapper.getParent() instanceof DockedTabbedPanel;
 
@@ -369,7 +352,7 @@ public class DockingInternal {
 		}
 		wrapper.setWindow(null);
 
-		listeners.fireUndockedEvent(dockable, isTemporary);
+		DockingListeners.fireUndockedEvent(dockable, isTemporary);
 
 		// make sure that can dispose this window, and we're not floating the last dockable in it
 		if (docking.canDisposeWindow(window) && root.isEmpty() && !Floating.isFloating()) {
@@ -392,7 +375,7 @@ public class DockingInternal {
 				.collect(Collectors.toList());
 
 		for (DockableWrapper wrapper : wrappers) {
-			listeners.fireDockedEvent(wrapper.getDockable());
+			DockingListeners.fireDockedEvent(wrapper.getDockable());
 		}
 	}
 
@@ -404,7 +387,7 @@ public class DockingInternal {
 	public static void fireDockedEventForAll(DockingAPI docking) {
 		for (Dockable dockable : DockingInternal.get(docking).getDockables()) {
 			if (docking.isDocked(dockable)) {
-				DockingInternal.listeners(docking).fireDockedEvent(dockable);
+				DockingListeners.fireDockedEvent(dockable);
 			}
 		}
 	}

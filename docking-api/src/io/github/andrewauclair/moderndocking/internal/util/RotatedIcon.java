@@ -235,6 +235,12 @@ public class RotatedIcon implements Icon
 	{
 		Graphics2D g2 = (Graphics2D)g.create();
 
+		// rotated text needs antialiasing to stay smooth
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+		g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+
 		int cWidth = icon.getIconWidth() / 2;
 		int cHeight = icon.getIconHeight() / 2;
 		int xAdjustment = (icon.getIconWidth() % 2) == 0 ? 0 : -1;

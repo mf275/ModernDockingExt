@@ -25,11 +25,15 @@ import io.github.andrewauclair.moderndocking.Dockable;
 import io.github.andrewauclair.moderndocking.DockableTabPreference;
 import io.github.andrewauclair.moderndocking.DockingRegion;
 import io.github.andrewauclair.moderndocking.api.DockingAPI;
+import io.github.andrewauclair.moderndocking.event.DockingEvent;
+import io.github.andrewauclair.moderndocking.event.DockingListener;
+import io.github.andrewauclair.moderndocking.internal.DockingListeners;
 import io.github.andrewauclair.moderndocking.internal.floating.DockedTabbedPanelFloatListener;
 import io.github.andrewauclair.moderndocking.internal.floating.FloatListener;
 import io.github.andrewauclair.moderndocking.internal.floating.Floating;
 import io.github.andrewauclair.moderndocking.settings.Settings;
 import io.github.andrewauclair.moderndocking.ui.DockingSettings;
+import io.github.andrewauclair.moderndocking.ui.HeaderIcons;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -75,6 +79,19 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 	 */
 	private FloatListener floatListener;
 	/**
+	 * Pin (auto hide) button in the trailing component, when tabs are at the top
+	 */
+	private JButton pinButton;
+	/**
+	 * Updates the pin button when the auto hide state changes, for example from the header menu
+	 */
+	private final DockingListener dockingListener = new DockingListener() {
+		@Override
+		public void dockingChange(DockingEvent e) {
+			updatePinButton();
+		}
+	};
+	/**
 	 * All the drag listeners tied to this tabbed panel
 	 */
 	private List<DragGestureListener> listeners = new ArrayList<>();
@@ -97,6 +114,11 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 	 * The parent of this DockedTabbedPanel
 	 */
 	private DockingPanel dockedParent;
+
+	/**
+	 * Trailing title bar button that detaches the selected tab into its own window, or attaches it back
+	 */
+	private JButton windowButton;
 
 	private static Icon settingsIcon = new ImageIcon(Objects.requireNonNull(DockedTabbedPanel.class.getResource("/api_icons/settings.png")));
 
@@ -133,6 +155,24 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 
 		add(tabs, BorderLayout.CENTER);
 
+		// middle-click on a tab closes it, respecting the closable state and requestClose()
+		tabs.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mousePressed(MouseEvent e) {
+				if (Settings.middleClickClosesTab() && SwingUtilities.isMiddleMouseButton(e)) {
+					int index = tabs.indexAtLocation(e.getX(), e.getY());
+
+					if (index != -1 && index < panels.size()) {
+						Dockable dockable = panels.get(index).getDockable();
+
+						if (dockable.isClosable() && dockable.requestClose()) {
+							docking.closeDockable(dockable);
+						}
+					}
+				}
+			}
+		});
+
 		addPanel(dockable);
 	}
 
@@ -141,36 +181,129 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 	}
 
 	private void configureTrailingComponent() {
-		JPanel panel = new JPanel(new GridBagLayout());
+		JPanel panel = new JPanel(new BorderLayout());
 
-		GridBagConstraints gbc = new GridBagConstraints();
-		gbc.anchor = GridBagConstraints.EAST;
-		gbc.fill = GridBagConstraints.NONE;
-		gbc.gridwidth = 1;
-		gbc.gridheight = 1;
-		gbc.weightx = 1.0;
-		gbc.weighty = 0.0;
-
-		JButton menu = new JButton(settingsIcon);
+		// the four title bar buttons, in the same order as the Qt (ADS) title bar:
+		// tabs menu (dropdown), window (detach), pin (auto hide) and close.
+		// Every button acts on the CURRENTLY SELECTED dockable of the tab group.
+		JButton menu = new JButton(HeaderIcons.dropdown());
+		JButton windowBtn = new JButton(HeaderIcons.window());
+		JButton pinBtn = new JButton(HeaderIcons.pin());
+		JButton closeBtn = new JButton(HeaderIcons.close());
 
 		setupButton(menu);
+		setupButton(windowBtn);
+		setupButton(pinBtn);
+		setupButton(closeBtn);
+
+		menu.setToolTipText("List All Tabs");
+		windowBtn.setToolTipText("Detach");
+		windowButton = windowBtn;
+		pinButton = pinBtn;
+		closeBtn.setToolTipText("Close");
 
 		menu.addActionListener(e -> {
 			DockableWrapper dockable = panels.get(tabs.getSelectedIndex());
 
-			dockable.getHeaderUI().displaySettingsMenu(menu);
+			if (dockable != null) {
+				dockable.getHeaderUI().displaySettingsMenu(menu);
+			}
 		});
 
-		panel.add(menu, gbc);
+		windowBtn.addActionListener(e -> {
+			DockableWrapper dockable = panels.get(tabs.getSelectedIndex());
+			if (dockable == null) {
+				return;
+			}
+			Dockable d = dockable.getDockable();
+			if (docking.isFloating(d)) {
+				// a detached panel goes back to its old place
+				docking.attachDockable(d);
+			}
+			else if (d.isFloatingAllowed()) {
+				docking.newWindow(d);
+			}
+		});
+
+		pinBtn.addActionListener(e -> {
+			DockableWrapper dockable = panels.get(tabs.getSelectedIndex());
+			if (dockable == null) {
+				return;
+			}
+			Dockable d = dockable.getDockable();
+			if (!d.isAutoHideAllowed()) {
+				return;
+			}
+			docking.toggleAutoHide(d);
+			updatePinButton();
+		});
+
+		closeBtn.addActionListener(e -> {
+			DockableWrapper dockable = panels.get(tabs.getSelectedIndex());
+			if (dockable != null && dockable.getDockable().isClosable() && dockable.getDockable().requestClose()) {
+				docking.closeDockable(dockable.getDockable());
+			}
+		});
+
+		// keep the buttons together at the right edge of the tab bar
+		JPanel buttons = new JPanel(new GridBagLayout());
+		GridBagConstraints gbc = new GridBagConstraints();
+		gbc.gridy = 0;
+		gbc.gridx = 0;
+		gbc.weightx = 0.0;
+		gbc.fill = GridBagConstraints.NONE;
+		buttons.add(menu, gbc);
+		gbc.gridx = 1;
+		buttons.add(windowBtn, gbc);
+		gbc.gridx = 2;
+		buttons.add(pinBtn, gbc);
+		gbc.gridx = 3;
+		buttons.add(closeBtn, gbc);
+
+		panel.add(buttons, BorderLayout.EAST);
+
+		updateWindowButton();
+		updatePinButton();
+		SwingUtilities.invokeLater(() -> {
+			updateWindowButton();
+			updatePinButton();
+		});
 
 		tabs.putClientProperty("JTabbedPane.trailingComponent", panel);
 		tabs.putClientProperty("JTabbedPane.tabCloseCallback", (IntConsumer) tabIndex -> {
 			Dockable dockable = panels.get(tabIndex).getDockable();
 
 			if (dockable.requestClose()) {
-				docking.undock(dockable);
+				docking.closeDockable(dockable);
 			}
 		});
+	}
+
+	// show the detach icon for a docked tab and the attach icon for a tab in its own window
+	private void updateWindowButton() {
+		if (windowButton == null) {
+			return;
+		}
+
+		int index = tabs.getSelectedIndex();
+		boolean floating = index >= 0 && index < panels.size() && docking.isFloating(panels.get(index).getDockable());
+
+		windowButton.setIcon(floating ? HeaderIcons.attach() : HeaderIcons.window());
+		windowButton.setToolTipText(floating ? "Attach" : "Detach");
+	}
+
+	// the horizontal pin shows that auto hide is active for the selected tab
+	private void updatePinButton() {
+		if (pinButton == null) {
+			return;
+		}
+
+		int index = tabs.getSelectedIndex();
+		boolean active = index >= 0 && index < panels.size()
+				&& (docking.isAutoHidden(panels.get(index).getDockable()) || docking.isAutoHidePending(panels.get(index).getDockable()));
+
+		pinButton.setIcon(active ? HeaderIcons.pinHorizontal() : HeaderIcons.pin());
+		pinButton.setToolTipText(active ? "Unpin" : "Pin / auto hide");
 	}
 
 	// sets the button up for being on a toolbar
@@ -206,11 +339,16 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 		previousSelectedIndex = tabs.getSelectedIndex();
 
 		floatListener = new DockedTabbedPanelFloatListener(docking, this, tabs);
+		DockingListeners.addDockingListener(dockingListener);
+
+		updateWindowButton();
+		updatePinButton();
 	}
 
 	@Override
 	public void removeNotify() {
 		tabs.removeChangeListener(this);
+		DockingListeners.removeDockingListener(dockingListener);
 
 		floatListener = null;
 
@@ -380,6 +518,43 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 	}
 
 	/**
+	 * Move a dockable to a new tab index. Used to put an unpinned tab back in its old place.
+	 *
+	 * @param dockable The dockable to move
+	 * @param index The new tab index
+	 */
+	public void moveTab(Dockable dockable, int index) {
+		DockableWrapper wrapper = DockingInternal.get(docking).getWrapper(dockable);
+		int current = panels.indexOf(wrapper);
+
+		if (current == -1 || current == index) {
+			return;
+		}
+
+		removePanel(wrapper);
+
+		index = Math.max(0, Math.min(index, panels.size()));
+
+		// tabs can only be added to the end, so pull out the tabs after the target index and add them again later
+		List<DockableWrapper> after = new ArrayList<>();
+
+		while (panels.size() > index) {
+			DockableWrapper next = panels.get(index);
+			removePanel(next);
+			after.add(next);
+		}
+
+		addPanel(wrapper);
+
+		for (DockableWrapper next : after) {
+			addPanel(next);
+		}
+
+		tabs.setSelectedIndex(index);
+		docking.getAppState().persist();
+	}
+
+	/**
 	 * Dock a dockable at the specific index. Other dockables will be moved to the right one index
 	 *
 	 * @param dockable The dockable to dock
@@ -414,7 +589,7 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 
 			if (remaining.isHidden()) {
 				remaining.setHidden(false);
-				DockingInternal.listeners(docking).fireShownEvent(remaining.getDockable());
+				DockingListeners.fireShownEvent(remaining.getDockable());
 			}
 
 			dockedParent.replaceChild(this, new DockedSimplePanel(docking, remaining, anchor));
@@ -476,15 +651,17 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 					if (tabs.getSelectedIndex() != -1) {
 						DockableWrapper wrapper = panels.get(tabs.getSelectedIndex());
 						wrapper.setHidden(true);
-						DockingInternal.listeners(docking).fireHiddenEvent(wrapper.getDockable());
+						DockingListeners.fireHiddenEvent(wrapper.getDockable());
 					}
 					DockableWrapper wrapper = panels.get(i);
 					wrapper.setHidden(false);
-					DockingInternal.listeners(docking).fireShownEvent(wrapper.getDockable());
+					DockingListeners.fireShownEvent(wrapper.getDockable());
 				}
 				tabs.setSelectedIndex(i);
 			}
 		}
+
+		updateWindowButton();
 	}
 
 	/**
@@ -496,7 +673,22 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 		return panels.get(tabs.getSelectedIndex()).getDockable().getPersistentID();
 	}
 
-	public int getSelectedTabIndex() {
+	/**
+ * Forge v141: the dockable of the SELECTED tab (null when the tab
+ * pane has no selection) - the app rail buttons ask this to decide
+ * "switch to the tab" vs "hide the panel".
+ *
+ * @return The selected dockable or null
+ */
+public Dockable getSelectedDockable() {
+int index = tabs.getSelectedIndex();
+if (index < 0 || index >= panels.size()) {
+return null;
+}
+return panels.get(index).getDockable();
+}
+
+public int getSelectedTabIndex() {
 		return tabs.getSelectedIndex();
 	}
 
@@ -514,15 +706,18 @@ public class DockedTabbedPanel extends DockingPanel implements ChangeListener {
 			if (previousSelectedIndex != -1 && previousSelectedIndex < panels.size() && previousSelectedIndex != selectedTab) {
 				DockableWrapper previous = panels.get(previousSelectedIndex);
 				previous.setHidden(true);
-				DockingInternal.listeners(docking).fireHiddenEvent(previous.getDockable());
+				DockingListeners.fireHiddenEvent(previous.getDockable());
 			}
 
 			DockableWrapper panel = panels.get(selectedTab);
 			panel.setHidden(false);
-			DockingInternal.listeners(docking).fireShownEvent(panel.getDockable());
+			DockingListeners.fireShownEvent(panel.getDockable());
 		}
 
 		previousSelectedIndex = selectedTab;
+
+		updateWindowButton();
+		updatePinButton();
 	}
 
 	/**

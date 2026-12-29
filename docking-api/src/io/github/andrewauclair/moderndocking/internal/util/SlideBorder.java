@@ -42,6 +42,8 @@ public class SlideBorder extends JPanel {
 	 */
 	public SlideBorder(ToolbarLocation location) {
 		this.location = location;
+		// the border only handles resizing, it must not paint over the content below it
+		setOpaque(false);
 		setCursor(location == ToolbarLocation.SOUTH ? Cursor.getPredefinedCursor(Cursor.N_RESIZE_CURSOR) : Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR));
 	}
 

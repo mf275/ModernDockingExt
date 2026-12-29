@@ -22,6 +22,7 @@ SOFTWARE.
 package io.github.andrewauclair.moderndocking.api;
 
 import io.github.andrewauclair.moderndocking.ui.ToolbarLocation;
+import java.awt.Container;
 import java.awt.GridBagLayout;
 import java.awt.Window;
 import java.util.EnumSet;
@@ -64,6 +65,11 @@ public class RootDockingPanelAPI extends JPanel {
 	 * Does this root docking panel support the toolbars and display of auto-hide dockables?
 	 */
 	private boolean autoHideSupported = false;
+
+	/**
+	 * Optional container that hosts the south auto-hide toolbar instead of the root panel itself
+	 */
+	private Container southToolbarHost;
 
 	/**
 	 * Create a new default panel with a GridBagLayout
@@ -200,5 +206,13 @@ public class RootDockingPanelAPI extends JPanel {
 	 */
 	public boolean isLocationSupported(ToolbarLocation location) {
 		return supportedToolbars.contains(location);
+	}
+
+	public void setSouthToolbarHost(Container container) {
+		this.southToolbarHost = container;
+	}
+
+	public Container getSouthToolbarHost() {
+		return this.southToolbarHost;
 	}
 }

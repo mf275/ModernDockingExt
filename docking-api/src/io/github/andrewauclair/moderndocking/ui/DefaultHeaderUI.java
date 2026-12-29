@@ -29,9 +29,8 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.Objects;
 import javax.swing.BorderFactory;
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
@@ -71,6 +70,14 @@ public class DefaultHeaderUI extends JPanel implements DockingHeaderUI, Ancestor
 	 */
 	protected final JButton close = new JButton();
 	/**
+	 * Pin (auto hide) button. Docks the dockable to the auto hide rail or brings it back
+	 */
+	protected final JButton pin = new JButton();
+	/**
+	 * Window button. Moves the dockable to its own floating window
+	 */
+	protected final JButton window = new JButton();
+	/**
 	 * Label that is displayed when the dockable is maximized
 	 */
 	protected final JLabel maximizedIndicator = new JLabel("Maximized");
@@ -88,7 +95,7 @@ public class DefaultHeaderUI extends JPanel implements DockingHeaderUI, Ancestor
 	/**
 	 * Option to move the dockable to its own window
 	 */
-	private final JMenuItem window = new JMenuItem("Window");
+	private final JMenuItem windowOption = new JMenuItem("Window");
 	/**
 	 * Option to maximize the dockable
 	 */
@@ -140,19 +147,24 @@ public class DefaultHeaderUI extends JPanel implements DockingHeaderUI, Ancestor
 		}
 		initialized = true;
 
-		try {
-			settings.setIcon(new ImageIcon(Objects.requireNonNull(getClass().getResource("/api_icons/settings.png"))));
-			close.setIcon(new ImageIcon(Objects.requireNonNull(getClass().getResource("/api_icons/close.png"))));
-		}
-		catch (Exception ignored) {
-		}
-
 		settings.addActionListener(e -> displaySettingsMenu(settings));
-		settings.addActionListener(e -> this.settingsMenu.show(settings, settings.getWidth(), settings.getHeight()));
 		close.addActionListener(e -> headerController.close());
+		window.addActionListener(e -> headerController.toggleWindow());
+		pin.addActionListener(e -> headerController.toggleAutoHide());
+
+		// the four title bar buttons, in the same order as the Qt (ADS) title bar:
+		// tabs menu (dropdown), window (detach), pin (auto hide) and close
+		settings.setIcon(HeaderIcons.dropdown());
+		settings.setToolTipText("List All Tabs");
+		updateWindowButton();
+		updatePinButton();
+		close.setIcon(HeaderIcons.close());
+		close.setToolTipText("Close");
 
 		setupButton(settings);
 		setupButton(close);
+		setupButton(pin);
+		setupButton(window);
 
 		configureColors();
 
@@ -191,10 +203,22 @@ public class DefaultHeaderUI extends JPanel implements DockingHeaderUI, Ancestor
 		gbc.fill = GridBagConstraints.NONE;
 		gbc.weightx = 0;
 
-		if (headerModel.hasMoreOptions() || headerModel.isMaximizeAllowed() || headerModel.isAutoHideAllowed() || (headerModel.isFloatingAllowed() && !headerModel.isDockableAloneInWindow())) {
+		boolean showWindow = headerModel.isFloatingAllowed() && (headerModel.isFloating() || !headerModel.isDockableAloneInWindow());
+		boolean showMenu = headerModel.hasMoreOptions() || headerModel.isMaximizeAllowed() || headerModel.isAutoHideAllowed() || showWindow;
+
+		// the same order as the Qt (ADS) title bar: dropdown, window, pin, close
+		if (showMenu) {
 			addOptions();
 
 			add(settings, gbc);
+			gbc.gridx++;
+		}
+		if (showWindow) {
+			add(window, gbc);
+			gbc.gridx++;
+		}
+		if (headerModel.isAutoHideAllowed()) {
+			add(pin, gbc);
 			gbc.gridx++;
 		}
 		if (headerModel.isCloseAllowed()) {
@@ -241,11 +265,11 @@ public class DefaultHeaderUI extends JPanel implements DockingHeaderUI, Ancestor
 
 		autoHide.addActionListener(e -> headerController.toggleAutoHide());
 
-		window.addActionListener(e -> headerController.newWindow());
+		windowOption.addActionListener(e -> headerController.toggleWindow());
 
 		JMenu viewMode = new JMenu("View Mode");
 		viewMode.add(autoHide);
-		viewMode.add(window);
+		viewMode.add(windowOption);
 
 		settingsMenu.add(viewMode);
 		settingsMenu.addSeparator();
@@ -308,6 +332,8 @@ public class DefaultHeaderUI extends JPanel implements DockingHeaderUI, Ancestor
 
 		if (close != null) close.setBackground(bg);
 		if (settings != null) settings.setBackground(bg);
+		if (pin != null) pin.setBackground(bg);
+		if (window != null) window.setBackground(bg);
 	}
 
 	@Override
@@ -322,6 +348,8 @@ public class DefaultHeaderUI extends JPanel implements DockingHeaderUI, Ancestor
 
 		if (close != null) close.setForeground(fg);
 		if (settings != null) settings.setForeground(fg);
+		if (pin != null) pin.setForeground(fg);
+		if (window != null) window.setForeground(fg);
 	}
 
 	@Override
@@ -335,7 +363,68 @@ public class DefaultHeaderUI extends JPanel implements DockingHeaderUI, Ancestor
 		autoHide.setEnabled(headerModel.isAutoHideAllowed());
 		autoHide.setSelected(headerModel.isAutoHideEnabled());
 
-		window.setEnabled(headerModel.isFloatingAllowed() && !headerModel.isDockableAloneInWindow());
+		updateWindowButton();
+		updatePinButton();
+
+		boolean floating = headerModel.isFloating();
+		windowOption.setText(floating ? "Attach" : "Window");
+		windowOption.setEnabled(headerModel.isFloatingAllowed() && (floating || !headerModel.isDockableAloneInWindow()));
+	}
+
+	/**
+	 * Icon shown on the window button when the dockable is docked (detach)
+	 *
+	 * @return Detach icon
+	 */
+	protected Icon detachIcon() {
+		return HeaderIcons.window();
+	}
+
+	/**
+	 * Icon shown on the window button when the dockable is in its own window (attach)
+	 *
+	 * @return Attach icon
+	 */
+	protected Icon attachIcon() {
+		return HeaderIcons.attach();
+	}
+
+	/**
+	 * Icon shown on the pin button. The horizontal pin shows that auto hide is active.
+	 *
+	 * @param active True when auto hide is active
+	 * @return Pin icon
+	 */
+	protected Icon pinIcon(boolean active) {
+		return active ? HeaderIcons.pinHorizontal() : HeaderIcons.pin();
+	}
+
+	/**
+	 * Show the vertical pin when auto hide is off and the horizontal pin when it is on
+	 */
+	protected void updatePinButton() {
+		if (pin == null) {
+			return;
+		}
+
+		boolean active = headerModel.isAutoHideEnabled();
+
+		pin.setIcon(pinIcon(active));
+		pin.setToolTipText(active ? "Unpin" : "Pin / auto hide");
+	}
+
+	/**
+	 * Show the detach icon for a docked dockable and the attach icon for a detached one
+	 */
+	protected void updateWindowButton() {
+		if (window == null) {
+			return;
+		}
+
+		boolean floating = headerModel.isFloating();
+
+		window.setIcon(floating ? attachIcon() : detachIcon());
+		window.setToolTipText(floating ? "Attach" : "Detach");
 	}
 
 	@Override

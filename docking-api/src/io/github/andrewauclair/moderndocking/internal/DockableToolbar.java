@@ -188,13 +188,13 @@ public class DockableToolbar extends JPanel implements ComponentListener {
 			boolean isSelected = buttonGroup.getSelection() == entry.button.getModel();
 
 			if (entry.panel.isVisible() && !isSelected) {
-				DockingInternal.listeners(docking).fireHiddenEvent(entry.dockable.getDockable());
+				DockingListeners.fireHiddenEvent(entry.dockable.getDockable());
 			}
 			else if (!entry.panel.isVisible() && isSelected) {
-				DockingInternal.listeners(docking).fireShownEvent(entry.dockable.getDockable());
+				DockingListeners.fireShownEvent(entry.dockable.getDockable());
 			}
 			else if (isSelected) {
-				DockingInternal.listeners(docking).fireShownEvent(entry.dockable.getDockable());
+				DockingListeners.fireShownEvent(entry.dockable.getDockable());
 			}
 
 			// set only a single panel visible
@@ -210,23 +210,6 @@ public class DockableToolbar extends JPanel implements ComponentListener {
 	}
 
 	/**
-	 * Display the auto-hide panel of a dockable on this toolbar, as if its button was clicked
-	 *
-	 * @param dockable Dockable to display
-	 * @return True if the dockable is on this toolbar
-	 */
-	public boolean showDockable(DockableWrapper dockable) {
-		for (Entry entry : dockables) {
-			if (entry.dockable == dockable) {
-				entry.button.setSelected(true);
-				updateButtons();
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/**
 	 * Add a new dockable to this toolbar
 	 *
 	 * @param dockable Dockable to add
@@ -236,6 +219,7 @@ public class DockableToolbar extends JPanel implements ComponentListener {
 			JToggleButton button = new JToggleButton();
 
 			button.setIcon(dockable.getDockable().getIcon());
+			button.setToolTipText("Show " + dockable.getDockable().getTitleText());
 
 			if (isVertical()) {
 				TextIcon textIcon = new TextIcon(button, dockable.getDockable().getTabText(), TextIcon.Layout.HORIZONTAL);
@@ -261,6 +245,8 @@ public class DockableToolbar extends JPanel implements ComponentListener {
 			}
 			else {
 				button.setText(dockable.getDockable().getTabText());
+				button.setFont(button.getFont().deriveFont(10.0f));
+				button.setMargin(new Insets(0, 5, 0, 5));
 			}
 
 			DockedAutoHidePanel panel = new DockedAutoHidePanel(docking, dockable.getDockable(), root, this);
@@ -283,7 +269,9 @@ public class DockableToolbar extends JPanel implements ComponentListener {
 				layeredPane = ((JDialog) window).getLayeredPane();
 			}
 
-			layeredPane.add(panel, root.getAutoHideLayer());
+			// v155: add(Component, int) picks Container.add(Component, index), not the layer overload
+			layeredPane.add(panel);
+			layeredPane.setLayer(panel, root.getAutoHideLayer());
 
 			createContents();
 		}
@@ -342,6 +330,36 @@ public class DockableToolbar extends JPanel implements ComponentListener {
 		buttonGroup.setSelected(buttonGroup.getSelection(), false);
 
 		updateButtons();
+	}
+
+	public void hidePanel(DockableWrapper dockable) {
+		for (Entry entry : dockables) {
+			if (entry.dockable.equals(dockable)) {
+				buttonGroup.setSelected(entry.button.getModel(), false);
+				updateButtons();
+				break;
+			}
+		}
+	}
+
+	public void showPanel(DockableWrapper dockable) {
+		for (Entry entry : dockables) {
+			if (entry.dockable.equals(dockable)) {
+				buttonGroup.setSelected(entry.button.getModel(), true);
+				updateButtons();
+				break;
+			}
+		}
+	}
+
+	public boolean isPanelDisplayed(DockableWrapper dockable) {
+		for (Entry entry : dockables) {
+			if (entry.dockable.equals(dockable)) {
+				return entry.button.getModel().isSelected() && entry.panel.isVisible();
+			}
+		}
+
+		return false;
 	}
 
 	/**

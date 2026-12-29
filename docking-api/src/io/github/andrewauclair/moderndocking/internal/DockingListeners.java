@@ -35,9 +35,9 @@ import javax.swing.JFrame;
  * Manager class for docking and maximize listeners
  */
 public class DockingListeners {
-	private final List<MaximizeListener> maximizeListeners = new ArrayList<>();
-	private final List<DockingListener> dockingListeners = new ArrayList<>();
-	private final List<NewFloatingFrameListener> newFloatingFrameListeners = new ArrayList<>();
+	private static final List<MaximizeListener> maximizeListeners = new ArrayList<>();
+	private static final List<DockingListener> dockingListeners = new ArrayList<>();
+	private static final List<NewFloatingFrameListener> newFloatingFrameListeners = new ArrayList<>();
 
 	/**
 	 * Create a listener manager. Each docking instance owns one, so events fired by one
@@ -51,7 +51,7 @@ public class DockingListeners {
 	 *
 	 * @param listener Listener to add
 	 */
-	public void addMaximizeListener(MaximizeListener listener) {
+	public static void addMaximizeListener(MaximizeListener listener) {
 		if (!maximizeListeners.contains(listener)) {
 			maximizeListeners.add(listener);
 		}
@@ -62,7 +62,7 @@ public class DockingListeners {
 	 *
 	 * @param listener Listener to remove
 	 */
-	public void removeMaximizeListener(MaximizeListener listener) {
+	public static void removeMaximizeListener(MaximizeListener listener) {
 		maximizeListeners.remove(listener);
 	}
 
@@ -72,7 +72,7 @@ public class DockingListeners {
 	 * @param dockable Dockable that has changed
 	 * @param maximized New maximized state
 	 */
-	public void fireMaximizeEvent(Dockable dockable, boolean maximized) {
+	public static void fireMaximizeEvent(Dockable dockable, boolean maximized) {
 		List<MaximizeListener> listeners = new ArrayList<>(maximizeListeners);
 		listeners.forEach(listener -> listener.maximized(dockable, maximized));
 	}
@@ -82,7 +82,7 @@ public class DockingListeners {
 	 *
 	 * @param listener Listener to add
 	 */
-	public void addDockingListener(DockingListener listener) {
+	public static void addDockingListener(DockingListener listener) {
 		if (!dockingListeners.contains(listener)) {
 			dockingListeners.add(listener);
 		}
@@ -93,7 +93,7 @@ public class DockingListeners {
 	 *
 	 * @param listener Listener to remove
 	 */
-	public void removeDockingListener(DockingListener listener) {
+	public static void removeDockingListener(DockingListener listener) {
 		dockingListeners.remove(listener);
 	}
 
@@ -102,7 +102,7 @@ public class DockingListeners {
 	 *
 	 * @param listener Listener to add
 	 */
-	public void addNewFloatingFrameListener(NewFloatingFrameListener listener) {
+	public static void addNewFloatingFrameListener(NewFloatingFrameListener listener) {
 		newFloatingFrameListeners.add(listener);
 	}
 
@@ -111,7 +111,7 @@ public class DockingListeners {
 	 *
 	 * @param listener Listener to remove
 	 */
-	public void removeNewFloatingFrameListener(NewFloatingFrameListener listener) {
+	public static void removeNewFloatingFrameListener(NewFloatingFrameListener listener) {
 		newFloatingFrameListeners.remove(listener);
 	}
 
@@ -121,7 +121,7 @@ public class DockingListeners {
 	 * @param frame The frame that was created
 	 * @param root The root of the frame
 	 */
-	public void fireNewFloatingFrameEvent(JFrame frame, RootDockingPanelAPI root) {
+	public static void fireNewFloatingFrameEvent(JFrame frame, RootDockingPanelAPI root) {
 		List<NewFloatingFrameListener> listeners = new ArrayList<>(newFloatingFrameListeners);
 		listeners.forEach(listener -> listener.newFrameCreated(frame, root));
 	}
@@ -133,7 +133,7 @@ public class DockingListeners {
 	 * @param root The root of the frame
 	 * @param dockable The dockable in the frame
 	 */
-	public void fireNewFloatingFrameEvent(JFrame frame, RootDockingPanelAPI root, Dockable dockable) {
+	public static void fireNewFloatingFrameEvent(JFrame frame, RootDockingPanelAPI root, Dockable dockable) {
 		List<NewFloatingFrameListener> listeners = new ArrayList<>(newFloatingFrameListeners);
 		listeners.forEach(listener -> listener.newFrameCreated(frame, root, dockable));
 	}
@@ -143,7 +143,7 @@ public class DockingListeners {
 	 *
 	 * @param dockable Dockable that was docked
 	 */
-	public void fireDockedEvent(Dockable dockable) {
+	public static void fireDockedEvent(Dockable dockable) {
 		List<DockingListener> listeners = new ArrayList<>(dockingListeners);
 		listeners.forEach(listener -> listener.dockingChange(new DockingEvent(DockingEvent.ID.DOCKED, dockable, false)));
 	}
@@ -153,7 +153,7 @@ public class DockingListeners {
 	 *
 	 * @param dockable Dockable that was undocked
 	 */
-	public void fireUndockedEvent(Dockable dockable, boolean isTemporary) {
+	public static void fireUndockedEvent(Dockable dockable, boolean isTemporary) {
 		List<DockingListener> listeners = new ArrayList<>(dockingListeners);
 		listeners.forEach(listener -> listener.dockingChange(new DockingEvent(DockingEvent.ID.UNDOCKED, dockable, isTemporary)));
 	}
@@ -163,7 +163,7 @@ public class DockingListeners {
 	 *
 	 * @param dockable Dockable that was auto hide enabled
 	 */
-	public void fireAutoShownEvent(Dockable dockable) {
+	public static void fireAutoShownEvent(Dockable dockable) {
 		List<DockingListener> listeners = new ArrayList<>(dockingListeners);
 		listeners.forEach(listener -> listener.dockingChange(new DockingEvent(DockingEvent.ID.AUTO_HIDE_ENABLED, dockable, false)));
 	}
@@ -173,7 +173,7 @@ public class DockingListeners {
 	 *
 	 * @param dockable Dockable that was auto hide disabled
 	 */
-	public void fireAutoHiddenEvent(Dockable dockable) {
+	public static void fireAutoHiddenEvent(Dockable dockable) {
 		List<DockingListener> listeners = new ArrayList<>(dockingListeners);
 		listeners.forEach(listener -> listener.dockingChange(new DockingEvent(DockingEvent.ID.AUTO_HIDE_DISABLED, dockable, false)));
 	}
@@ -183,7 +183,7 @@ public class DockingListeners {
 	 *
 	 * @param dockable Dockable that was shown
 	 */
-	public void fireShownEvent(Dockable dockable) {
+	public static void fireShownEvent(Dockable dockable) {
 		List<DockingListener> listeners = new ArrayList<>(dockingListeners);
 		listeners.forEach(listener -> listener.dockingChange(new DockingEvent(DockingEvent.ID.SHOWN, dockable, false)));
 	}
@@ -193,7 +193,7 @@ public class DockingListeners {
 	 *
 	 * @param dockable Dockable that was hidden
 	 */
-	public void fireHiddenEvent(Dockable dockable) {
+	public static void fireHiddenEvent(Dockable dockable) {
 		List<DockingListener> listeners = new ArrayList<>(dockingListeners);
 		listeners.forEach(listener -> listener.dockingChange(new DockingEvent(DockingEvent.ID.HIDDEN, dockable, false)));
 	}
@@ -203,7 +203,7 @@ public class DockingListeners {
 	 *
 	 * @param e Docking event to fire
 	 */
-	public void fireDockingEvent(DockingEvent e) {
+	public static void fireDockingEvent(DockingEvent e) {
 		List<DockingListener> listeners = new ArrayList<>(dockingListeners);
 		listeners.forEach(listener -> listener.dockingChange(e));
 	}

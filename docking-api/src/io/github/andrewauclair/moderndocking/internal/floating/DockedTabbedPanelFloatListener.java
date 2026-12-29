@@ -28,6 +28,7 @@ import io.github.andrewauclair.moderndocking.internal.DockableWrapper;
 import io.github.andrewauclair.moderndocking.internal.DockedTabbedPanel;
 import io.github.andrewauclair.moderndocking.internal.DockingComponentUtils;
 import io.github.andrewauclair.moderndocking.internal.DockingInternal;
+import io.github.andrewauclair.moderndocking.internal.DockingListeners;
 import io.github.andrewauclair.moderndocking.internal.FloatingFrame;
 import java.awt.Point;
 import java.awt.Window;
@@ -76,6 +77,17 @@ public class DockedTabbedPanelFloatListener extends FloatListener {
     @Override
     protected Window getOriginalWindow() {
         return SwingUtilities.windowForComponent(tabs);
+    }
+
+    @Override
+    protected Dockable getFloatingDockable() {
+        List<DockableWrapper> wrappers = tabs.getDockables();
+        int index = tabs.getSelectedTabIndex();
+
+        if (index != -1 && index < wrappers.size()) {
+            return wrappers.get(index).getDockable();
+        }
+        return null;
     }
 
     @Override
@@ -140,16 +152,12 @@ public class DockedTabbedPanelFloatListener extends FloatListener {
                 final FloatingFrame frame = newFrame;
 
                 SwingUtilities.invokeLater(() -> {
-                    DockingInternal.listeners(docking).fireNewFloatingFrameEvent(frame, frame.getRoot());
+                    DockingListeners.fireNewFloatingFrameEvent(frame, frame.getRoot());
                 });
             }
 
             return true;
         }
-
-
-        boolean first = true;
-        Dockable firstDockable = null;
 
         Window targetWindow = DockingComponentUtils.findRootAtScreenPos(docking, mousePosOnScreen);
         Dockable dockableAtPos = DockingComponentUtils.findDockableAtScreenPos(mousePosOnScreen, targetWindow);
@@ -159,31 +167,56 @@ public class DockedTabbedPanelFloatListener extends FloatListener {
             region = utilsFrame.dockableHandle();
         }
 
-        for (DockableWrapper dockable : dockables) {
-            // don't allow dockables that are limited to their window to move to another window
-            if (targetWindow != originalWindow) {
-                return false;
+        // don't allow dockables that are limited to their window to move to another window
+        if (targetWindow != originalWindow) {
+            for (DockableWrapper dockable : dockables) {
+                if (dockable.getDockable().isLimitedToWindow()) {
+                    return false;
+                }
             }
+        }
 
-            if (first) {
+        boolean docked = false;
+        Dockable firstDockable = null;
+
+        for (DockableWrapper dockable : dockables) {
+            if (firstDockable == null) {
                 if (utilsFrame.isOverRootHandle()) {
                     docking.dock(dockable.getDockable(), targetWindow, utilsFrame.rootHandleRegion());
                 }
                 else if (dockableAtPos != null) {
                     docking.dock(dockable.getDockable(), dockableAtPos, region);
                 }
+
+                // verify that the dock actually happened. docking to the center of a non-empty
+                // window root is silently ignored, which used to leave the whole group floating
+                if (docking.isDocked(dockable.getDockable())) {
+                    docked = true;
+                }
+                else if (dockable.getDockable().isFloatingAllowed()) {
+                    // the drop position did not accept the dockable, float it here instead
+                    FloatingFrame newFrame = new FloatingFrame(docking, dockable.getDockable(), tempFloatingFrame);
+                    docked = true;
+
+                    final FloatingFrame frame = newFrame;
+                    SwingUtilities.invokeLater(() -> DockingListeners.fireNewFloatingFrameEvent(frame, frame.getRoot()));
+                }
+                else {
+                    // failed to dock, restore the previous layout
+                    return false;
+                }
+
                 firstDockable = dockable.getDockable();
             }
             else {
                 docking.dock(dockable.getDockable(), firstDockable, DockingRegion.CENTER);
             }
-            first = false;
         }
 
         if (selectedDockable != null) {
             docking.bringToFront(selectedDockable);
         }
 
-        return true;
+        return docked;
     }
 }
